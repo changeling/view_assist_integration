@@ -18,11 +18,21 @@ intents:
   ViewAssistShowList:
     data:
       - sentences:
+          - "<show> [me] [my|the] {name} <list>"
+        requires_context:
+          domain: todo
+        slots:
+          all_list: false
+      - sentences:
           - "(what's|what is) on [my|the] {name} [list]"
+        requires_context:
+          domain: todo
         slots:
           all_list: false
       - sentences:
           - "[tell me | read me | read | list] (everything | all) (on | in) [my | the] {name} [list]"
+        requires_context:
+          domain: todo
         slots:
           all_list: true
   ViewAssistReadRestList:
