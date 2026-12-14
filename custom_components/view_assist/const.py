@@ -109,12 +109,39 @@ CONF_DASHBOARD = "dashboard"
 CONF_HOME = "home"
 CONF_TIMERS = "timers"
 CONF_INTENT = "intent"
-CONF_LIST = "list_view"
+CONF_LIST = "lists"
 CONF_INFO = "info"
 CONF_MUSIC = "music"
 CONF_CLIMATE = "thermostat"
 CONF_CAMERA = "camera"
 CONF_WEATHER = "weather"
+CONF_ALERT = "alert"
+CONF_CALENDAR = "calendar"
+CONF_INFOPIC = "infopic"
+CONF_LOCATE = "locate"
+CONF_SPORTS = "sports"
+CONF_WEBPAGE = "webpage"
+CONF_VIEWS = "views"
+DEFAULT_DASHBOARD = "/view-assist"
+
+# View option key -> name of its directory in View_Assist_cards
+VIEW_CARDS = {
+    CONF_HOME: "clock",
+    CONF_ALERT: "alert",
+    CONF_CALENDAR: "calendar",
+    CONF_CAMERA: "camera",
+    CONF_INFO: "info",
+    CONF_INFOPIC: "infopic",
+    CONF_INTENT: "intent",
+    CONF_LIST: "list",
+    CONF_LOCATE: "locate",
+    CONF_MUSIC: "music",
+    CONF_SPORTS: "sports",
+    CONF_CLIMATE: "thermostat",
+    CONF_TIMERS: "alarm",
+    CONF_WEATHER: "weather",
+    CONF_WEBPAGE: "webpage",
+}
 CONF_BACKGROUND_SETTINGS = "background_settings"
 CONF_BACKGROUND_MODE = "background_mode"
 CONF_BACKGROUND = "background"
@@ -126,11 +153,14 @@ CONF_IMMICH_API_KEY = "immich_api_key"
 CONF_IMMICH_ALBUM_NAME = "immich_album_name"
 
 CONF_DISPLAY_SETTINGS = "display_settings"
+CONF_MENU_STATUS_SETTINGS = "menu_status_settings"
 CONF_ASSIST_PROMPT = "assist_prompt"
 CONF_STATUS_ICON_SIZE = "status_icons_size"
 CONF_FONT_STYLE = "font_style"
 CONF_STATUS_ICONS = "status_icons"
+CONF_MENU = "menu"
 CONF_MENU_CONFIG = "menu_config"
+CONF_MENU_INCLUDE_MASTER = "menu_include_master"
 CONF_MENU_ITEMS = "menu_items"
 CONF_MENU_TIMEOUT = "menu_timeout"
 CONF_TIME_FORMAT = "time_format"
@@ -175,14 +205,8 @@ VA_CLOCK_STYLES = ["standard", "alternate"]
 
 DEFAULT_VALUES = {
     # Dashboard options
-    CONF_DASHBOARD: "/view-assist",
-    CONF_HOME: "/view-assist/clock",
-    CONF_TIMERS: "/view-assist/alarm",
-    CONF_MUSIC: "/view-assist/music",
-    CONF_INTENT: "/view-assist/intent",
-    CONF_LIST: "/view-assist/list",
-    CONF_INFO: "/view-assist/info",
-    CONF_CAMERA: "/view-assist/camera",
+    CONF_DASHBOARD: DEFAULT_DASHBOARD,
+    **{key: f"{DEFAULT_DASHBOARD}/{card}" for key, card in VIEW_CARDS.items()},
     CONF_BACKGROUND_SETTINGS: {
         CONF_BACKGROUND_MODE: VABackgroundMode.DEFAULT_BACKGROUND,
         CONF_BACKGROUND: "/view_assist/dashboard/background.jpg",
@@ -320,7 +344,7 @@ INTENT_TO_VIEW_MAPPING = {
         "ViewAssistWeatherForecast",
         "ViewAssistWeatherRain",
     ],
-    "list": [
+    CONF_LIST: [
         "get_items",
         "HassShoppingListAddItem",
         "HassShoppingListCompleteItem",
@@ -332,8 +356,14 @@ INTENT_TO_VIEW_MAPPING = {
         "ViewAssistShowAllList",
         "ViewAssistReadRestList",
     ],
-    "calendar": ["ViewAssistShowCalendar"],
-    "info": ["info", "HassBroadcast", "VAWhatDidYouSay", "AIResponse", "web_search_call"],
-    "intent": ["HassTurnOn", "HassTurnOff"],
-    "camera": ["ViewAssistDisplayCamera"],
+    CONF_CALENDAR: ["ViewAssistShowCalendar"],
+    CONF_INFO: [
+        "info",
+        "HassBroadcast",
+        "VAWhatDidYouSay",
+        "AIResponse",
+        "web_search_call",
+    ],
+    CONF_INTENT: ["HassTurnOn", "HassTurnOff"],
+    CONF_CAMERA: ["ViewAssistDisplayCamera"],
 }
