@@ -95,6 +95,7 @@ PREDEFINED_VIEW_PARAMETERS = [
 
 # The same for the intents, by the key of the intent feature, such as "weather"
 PREDEFINED_INTENT_VARIABLES: dict[str, list[dict]] = {
+    "media_search_and_play": [{"name": "Radio nicknames", "value": {}}],
     "music_control": [{"name": "Random tracks", "value": "100"}],
 }
 
