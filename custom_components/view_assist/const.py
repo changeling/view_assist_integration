@@ -94,7 +94,9 @@ PREDEFINED_VIEW_PARAMETERS = [
 ]
 
 # The same for the intents, by the key of the intent feature, such as "weather"
-PREDEFINED_INTENT_VARIABLES: dict[str, list[dict]] = {}
+PREDEFINED_INTENT_VARIABLES: dict[str, list[dict]] = {
+    "music_control": [{"name": "Random tracks", "value": "100"}],
+}
 
 # Keys in the temporary memory of a device
 LAST_READ_LIST = "last_read_list"
