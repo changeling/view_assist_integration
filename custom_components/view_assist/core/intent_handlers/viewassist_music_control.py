@@ -24,7 +24,8 @@ satellite's own player when it is playing, and otherwise from another Music
 Assistant player that is playing.
 
 ViewAssistMusicPlayRandom replaces the queue of the satellite's music player
-with songs picked at random from the Music Assistant library.
+with songs picked at random from the Music Assistant library. The intent
+variable Random tracks of the Music control feature sets how many.
 
 Speech is written in core/custom_sentences/en/view_assist_music_control.yaml. These
 handlers set speech slots only.
@@ -68,7 +69,13 @@ from homeassistant.helpers import config_validation as cv, entity_registry as er
 from homeassistant.helpers.intent import Intent
 
 from ...const import MUSIC_ASSISTANT_DOMAIN  # noqa: TID252
-from . import IntentOverrideHandler, IntentOverrideResponse, VAIntentResponseErrorCode
+from ...helpers import get_master_config_entry  # noqa: TID252
+from . import (
+    IntentDeviceInfo,
+    IntentOverrideHandler,
+    IntentOverrideResponse,
+    VAIntentResponseErrorCode,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -85,8 +92,44 @@ _MUSIC_ASSISTANT_GET_QUEUE_SERVICE = "get_queue"
 _MUSIC_ASSISTANT_PLAY_MEDIA_SERVICE = "play_media"
 _MUSIC_ASSISTANT_TRANSFER_QUEUE_SERVICE = "transfer_queue"
 
-# Number of songs that a request for random music puts in the queue
+# Key of this feature in the intent variables, and the keys of its variables
+_FEATURE_KEY = "music_control"
+_VARIABLE_RANDOM_TRACKS = "random_tracks"
+
+# Number of songs that a request for random music puts in the queue when the
+# Random tracks variable does not say, and the most that the variable can ask for
 _RANDOM_TRACK_COUNT = 100
+_RANDOM_TRACK_COUNT_MAX = 500
+
+
+def _get_intent_variables(entry: Any, feature_key: str) -> dict[str, Any]:
+    """Return the intent variables that a config entry holds for a feature."""
+    variables = getattr(getattr(entry, "runtime_data", None), "intent_variables", {})
+    return variables.get(feature_key) or {}
+
+
+def get_intent_variable(intent_obj: Intent, feature_key: str, key: str) -> Any:
+    """Return an intent variable of a feature, or None if it is not set.
+
+    The value is that of the satellite that heard the command, which is the one
+    of the master configuration where the satellite has none of its own. A
+    command that no satellite heard gets the value of the master configuration.
+    """
+    entry = IntentDeviceInfo(intent_obj).entry or get_master_config_entry(
+        intent_obj.hass
+    )
+    return _get_intent_variables(entry, feature_key).get(key)
+
+
+def _get_random_track_count(intent_obj: Intent) -> int:
+    """Return how many songs a request for random music puts in the queue."""
+    value = get_intent_variable(intent_obj, _FEATURE_KEY, _VARIABLE_RANDOM_TRACKS)
+    try:
+        # A variable set in the settings panel is text
+        count = int(str(value).strip())
+    except ValueError:
+        return _RANDOM_TRACK_COUNT
+    return min(max(count, 1), _RANDOM_TRACK_COUNT_MAX)
 
 
 def _get_player_error(
@@ -747,7 +790,7 @@ class VAMusicPlayRandomIntentHandler(IntentOverrideHandler):
             {
                 "config_entry_id": config_entry_id,
                 "media_type": "track",
-                "limit": _RANDOM_TRACK_COUNT,
+                "limit": _get_random_track_count(intent_obj),
                 "order_by": "random",
             },
             return_response=True,
