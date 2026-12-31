@@ -9,6 +9,9 @@ from typing import Any, cast, override
 import voluptuous as vol
 
 from homeassistant.components.media_player import (
+    ATTR_MEDIA_ANNOUNCE,
+    ATTR_MEDIA_CONTENT_ID,
+    ATTR_MEDIA_CONTENT_TYPE,
     ATTR_MEDIA_FILTER_CLASSES,
     DOMAIN as MEDIA_PLAYER_DOMAIN,
     INTENT_MEDIA_SEARCH_AND_PLAY,
@@ -17,10 +20,17 @@ from homeassistant.components.media_player import (
     BrowseMedia,
     MediaClass,
     MediaPlayerEntityFeature,
+    MediaType,
     SearchMedia,
+    async_process_play_media_url,
 )
 from homeassistant.config_entries import ConfigEntryState
-from homeassistant.const import STATE_UNAVAILABLE, STATE_UNKNOWN
+from homeassistant.const import (
+    ATTR_ENTITY_ID,
+    ATTR_SUPPORTED_FEATURES,
+    STATE_UNAVAILABLE,
+    STATE_UNKNOWN,
+)
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import config_validation as cv, entity_registry as er, intent
@@ -41,10 +51,15 @@ _MUSIC_ASSISTANT_DOMAIN = "music_assistant"
 _MUSIC_ASSISTANT_SEARCH_SERVICE = "search"
 _MUSIC_ASSISTANT_SEARCH_LIMIT = 5
 
-# Key of this feature in the intent variables, and of the variable that pairs the
-# user's own names for radio stations with the station to play
+# Key of this feature in the intent variables, and of the variables that pair the
+# user's own names for radio stations and for sound clips with what to play
 _FEATURE_KEY = "media_search_and_play"
 _VARIABLE_RADIO_NICKNAMES = "radio_nicknames"
+_VARIABLE_SOUND_CLIPS = "sound_clips"
+
+# What a sound clip starts with when it is a file or a web address, which is
+# played over the music as an announcement. Any other clip is music to play.
+_ANNOUNCED_CLIP_PREFIXES = ("http://", "https://", "media-source://", "/")
 
 # Maps the result keys returned by music_assistant.search to our media_class
 # values.
@@ -178,6 +193,7 @@ class VAMediaSearchAndPlayHandler(IntentOverrideHandler):
             vol.Optional("media_class"): vol.In(_SLOT_MEDIA_CLASSES),
             vol.Optional("enqueue"): vol.In(_SLOT_ENQUEUE_MODES),
             vol.Optional("radio_mode"): cv.boolean,
+            vol.Optional("clip_word"): cv.string,
             # Optional name/area/floor slots handled by intent matcher
             vol.Optional("name"): cv.string,
             vol.Optional("area"): cv.string,
@@ -193,6 +209,13 @@ class VAMediaSearchAndPlayHandler(IntentOverrideHandler):
         slots = self.async_validate_slots(intent_obj.slots)
         query_slot = slots.get("query", {}) | slots.get("search_query", {})
         search_query = query_slot.get("value")
+
+        # A request that ends in a word such as "chime" may name a sound clip.
+        # In any other request the word is part of what to search for.
+        clip_name = None
+        if clip_word := slots.get("clip_word", {}).get("value"):
+            clip_name = search_query
+            search_query = f"{search_query} {clip_word}"
 
         # An artist given apart from the name, e.g. "add [song] by [artist]",
         # is put back into the query as it would be spoken
@@ -268,28 +291,39 @@ class VAMediaSearchAndPlayHandler(IntentOverrideHandler):
             hass, target_entity_id
         )
 
-        # A radio station can be asked for by a nickname, which stands for the
-        # address of the station to play or for the name to search for
-        station = None
+        # A radio station can be asked for by a nickname and a sound clip by its
+        # name. Each stands for an address to play or for a name to search for.
+        address = None
         if media_class_value == "radio":
-            station = get_intent_variable_pairs(
+            address = get_intent_variable_pairs(
                 intent_obj, _FEATURE_KEY, _VARIABLE_RADIO_NICKNAMES
             ).get(normalize_spoken_name(search_query))
-        if station and "://" not in station:
-            search_query, station = station, None
+        elif clip_name:
+            address = get_intent_variable_pairs(
+                intent_obj, _FEATURE_KEY, _VARIABLE_SOUND_CLIPS
+            ).get(normalize_spoken_name(clip_name))
+            if address:
+                search_query = clip_name
+            if address and address.startswith(_ANNOUNCED_CLIP_PREFIXES):
+                return await self._async_announce_clip(
+                    intent_obj, target_entity_id, address
+                )
+        if address and "://" not in address:
+            search_query, address = address, None
 
         # 1. Search Media - prefer Music Assistant's own search action when
         # the target entity is served by a loaded Music Assistant config
         # entry, since its results already come with artist/album/name
         # split out, giving more reliable matching.
-        if station:
+        if address:
+            address_class = "radio" if media_class_value == "radio" else "track"
             candidates = [
                 _MediaCandidate(
-                    media_class="radio",
+                    media_class=address_class,
                     name=search_query,
                     artist=None,
-                    media_content_id=station,
-                    media_content_type="radio" if config_entry_id else "music",
+                    media_content_id=address,
+                    media_content_type=address_class if config_entry_id else "music",
                     raw={},
                 )
             ]
@@ -356,6 +390,44 @@ class VAMediaSearchAndPlayHandler(IntentOverrideHandler):
                 "radio_mode": radio_mode,
             }
         )
+        return response
+
+    async def _async_announce_clip(
+        self, intent_obj: intent.Intent, entity_id: str, clip: str
+    ) -> intent.IntentResponse:
+        """Play a sound clip over the music, on a player that has announcements."""
+        hass = intent_obj.hass
+        features = hass.states.get(entity_id).attributes.get(ATTR_SUPPORTED_FEATURES, 0)
+        if not features & MediaPlayerEntityFeature.MEDIA_ANNOUNCE:
+            # Played as music, the clip would take the place of the queue
+            response = self.create_override_handler_response(intent_obj)
+            response.async_set_error(
+                intent.IntentResponseErrorCode.FAILED_TO_HANDLE,
+                slots={"error": VAIntentResponseErrorCode.INCOMPATIBLE_DEVICE},
+            )
+            return response
+
+        if clip.startswith("/"):
+            clip = async_process_play_media_url(hass, clip)
+        try:
+            await hass.services.async_call(
+                MEDIA_PLAYER_DOMAIN,
+                SERVICE_PLAY_MEDIA,
+                {
+                    ATTR_ENTITY_ID: entity_id,
+                    ATTR_MEDIA_CONTENT_ID: clip,
+                    ATTR_MEDIA_CONTENT_TYPE: MediaType.MUSIC,
+                    ATTR_MEDIA_ANNOUNCE: True,
+                },
+                blocking=True,
+                context=intent_obj.context,
+            )
+        except HomeAssistantError as err:
+            _LOGGER.error("Error calling play_media: %s", err)
+            raise intent.IntentHandleError(f"Error playing media: {err}") from err
+
+        response = intent_obj.create_response()
+        response.async_set_speech_slots({"success": True, "announced": True})
         return response
 
     @staticmethod

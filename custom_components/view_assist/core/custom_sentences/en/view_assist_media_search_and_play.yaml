@@ -2,6 +2,12 @@ language: "en"
 lists:
   artist:
     wildcard: true
+  # The words that end a request for a sound clip
+  clip_word:
+    values:
+      - "announcement"
+      - "sound"
+      - "chime"
 
 expansion_rules:
   # <the> comes from Home Assistant
@@ -97,6 +103,19 @@ intents:
           domain: media_player
         slots:
           media_class: "album"
+      # A sound clip named in the Sound clips intent variable. Anything else that
+      # ends in one of the words is searched for, as it is without these sentences.
+      - sentences:
+          - "play {search_query} {clip_word}"
+        requires_context:
+          area:
+            slot: true
+      - sentences:
+          - "play {search_query} {clip_word} <play_in_area>"
+      - sentences:
+          - "play {search_query} {clip_word} <play_on_player>"
+        requires_context:
+          domain: media_player
 
 responses:
   intents:
@@ -117,6 +136,9 @@ responses:
 
         {% if error == 'media_not_found' %}
             Sorry, I couldn't find any results for '{{ search_query }}'
+        {% elif error == 'incompatible_device' %}
+            The music player cannot play that sound over the music.
+        {% elif slots.announced is defined and slots.announced %}
         {% else %}
             {% if media_class and media_class != 'track' %}
               {{ start }} the {{ class_words.get(media_class, media_class) }}, {{ media_name }}
