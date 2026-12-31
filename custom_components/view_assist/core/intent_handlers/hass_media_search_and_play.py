@@ -26,6 +26,10 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import config_validation as cv, entity_registry as er, intent
 
 from . import IntentOverrideHandler, VAIntentResponseErrorCode
+from .viewassist_music_control import (
+    get_intent_variable_pairs,
+    normalize_spoken_name,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -36,6 +40,11 @@ _LOGGER = logging.getLogger(__name__)
 _MUSIC_ASSISTANT_DOMAIN = "music_assistant"
 _MUSIC_ASSISTANT_SEARCH_SERVICE = "search"
 _MUSIC_ASSISTANT_SEARCH_LIMIT = 5
+
+# Key of this feature in the intent variables, and of the variable that pairs the
+# user's own names for radio stations with the station to play
+_FEATURE_KEY = "media_search_and_play"
+_VARIABLE_RADIO_NICKNAMES = "radio_nicknames"
 
 # Maps the result keys returned by music_assistant.search to our media_class
 # values.
@@ -255,13 +264,36 @@ class VAMediaSearchAndPlayHandler(IntentOverrideHandler):
         media_class_slot = slots.get("media_class", {})
         media_class_value = media_class_slot.get("value")
 
+        config_entry_id = self._get_music_assistant_config_entry_id(
+            hass, target_entity_id
+        )
+
+        # A radio station can be asked for by a nickname, which stands for the
+        # address of the station to play or for the name to search for
+        station = None
+        if media_class_value == "radio":
+            station = get_intent_variable_pairs(
+                intent_obj, _FEATURE_KEY, _VARIABLE_RADIO_NICKNAMES
+            ).get(normalize_spoken_name(search_query))
+        if station and "://" not in station:
+            search_query, station = station, None
+
         # 1. Search Media - prefer Music Assistant's own search action when
         # the target entity is served by a loaded Music Assistant config
         # entry, since its results already come with artist/album/name
         # split out, giving more reliable matching.
-        if config_entry_id := self._get_music_assistant_config_entry_id(
-            hass, target_entity_id
-        ):
+        if station:
+            candidates = [
+                _MediaCandidate(
+                    media_class="radio",
+                    name=search_query,
+                    artist=None,
+                    media_content_id=station,
+                    media_content_type="radio" if config_entry_id else "music",
+                    raw={},
+                )
+            ]
+        elif config_entry_id:
             candidates = await self._async_search_music_assistant(
                 hass, intent_obj, config_entry_id, search_query, media_class_value
             )

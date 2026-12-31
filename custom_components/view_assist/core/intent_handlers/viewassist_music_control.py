@@ -33,6 +33,7 @@ handlers set speech slots only.
 
 from collections.abc import Iterable
 import logging
+import re
 from typing import Any, override
 
 import voluptuous as vol
@@ -119,6 +120,36 @@ def get_intent_variable(intent_obj: Intent, feature_key: str, key: str) -> Any:
         intent_obj.hass
     )
     return _get_intent_variables(entry, feature_key).get(key)
+
+
+def normalize_spoken_name(name: str) -> str:
+    """Return a name as it is compared: lower case, without "the" or punctuation."""
+    words = re.sub(r"[\W_]+", " ", str(name).lower()).split()
+    return " ".join(words[1:] if len(words) > 1 and words[0] == "the" else words)
+
+
+def get_intent_variable_pairs(
+    intent_obj: Intent, feature_key: str, key: str
+) -> dict[str, str]:
+    """Return an intent variable that pairs spoken names with what they stand for.
+
+    The pairs of the master configuration and those of the satellite that heard
+    the command are joined, where other variables are the satellite's alone. A
+    name that both have stands for what the satellite says.
+    """
+    pairs: dict[str, str] = {}
+    for entry in (
+        get_master_config_entry(intent_obj.hass),
+        IntentDeviceInfo(intent_obj).entry,
+    ):
+        value = _get_intent_variables(entry, feature_key).get(key)
+        if not isinstance(value, dict):
+            continue
+        for name, target in value.items():
+            spoken = normalize_spoken_name(name)
+            if spoken and isinstance(target, str) and target.strip():
+                pairs[spoken] = target.strip()
+    return pairs
 
 
 def _get_random_track_count(intent_obj: Intent) -> int:
