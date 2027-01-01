@@ -6838,11 +6838,11 @@ class ViewAssistSettingsPanel extends HTMLElement {
     return row;
   }
 
-  _createVariableControl(value, type, label, onChange) {
+  _createVariableControl(value, type, label, onChange, labels = {}) {
     if (type === "pairs" && Object.values(value).every((item) => typeof item === "string")) {
       const texts = { pair_name: "variable_key", pair_value: "variable_value", add: "variable_add_line" };
       const pairs = { ...value };
-      return createPairs(pairs, { text: (key) => this._text(texts[key] ?? key), onChange: () => onChange({ ...pairs }) });
+      return createPairs(pairs, { text: (key) => labels[key] || this._text(texts[key] ?? key), onChange: () => onChange({ ...pairs }) });
     }
     const selector = create("ha-selector");
     selector.hass = this._hass;
@@ -6864,6 +6864,12 @@ class ViewAssistSettingsPanel extends HTMLElement {
     const page = create("div", "mockup");
     const text = (key, values) => this._text(key, values);
     const find = (items, key) => items?.find((item) => item.key === key);
+    // What a variable is for and what its two fields hold, for the variables that have a text for it
+    const describe = (group, key, part) => {
+      const id = `variable_${group}_${key}_${part}`;
+      const found = text(id);
+      return found === id ? "" : found;
+    };
     const getOwn = () => {
       const draft = this._drafts[entry.entry_id]?.[field.id];
       return draft === undefined ? field.value : (draft ?? {});
@@ -6888,6 +6894,10 @@ class ViewAssistSettingsPanel extends HTMLElement {
 
     const createRow = (group, { own, inherited }) => {
       const { key, name, value } = own ?? inherited;
+      const labels = { pair_name: describe(group, key, "key"), pair_value: describe(group, key, "value") };
+      const hint = describe(group, key, "hint");
+      const title = create("div", "", name);
+      if (hint) title.append(create("div", "hint", hint));
       const row = create("div", "row");
       const control = create("div", "control");
       const source = create("div", "source");
@@ -6911,10 +6921,10 @@ class ViewAssistSettingsPanel extends HTMLElement {
           if (same(changed, (find(getOwn()[group], key) ?? inherited)?.value)) return;
           setOwn(group, key, { key, name, value: changed });
           updateSource();
-        })
+        }, labels)
       );
       updateSource();
-      row.append(create("div", "", name), control, source);
+      row.append(title, control, source);
       return row;
     };
 

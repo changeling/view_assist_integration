@@ -1237,6 +1237,13 @@
         "variable_pairs": "Key/value",
         "variable_exists": "This name is already used",
         "variable_name_missing": "Enter a name",
+        "variable_music_control_random_tracks_hint": "Songs queued by \"play random music\", from 1 to 500.",
+        "variable_media_search_and_play_radio_nicknames_hint": "Say \"play the radio station\" and the name.",
+        "variable_media_search_and_play_radio_nicknames_key": "Spoken Name",
+        "variable_media_search_and_play_radio_nicknames_value": "Station or Address",
+        "variable_media_search_and_play_sound_clips_hint": "Say \"play the\", the name, then \"sound\" or \"chime\".",
+        "variable_media_search_and_play_sound_clips_key": "Spoken Name",
+        "variable_media_search_and_play_sound_clips_value": "File, Address or Music",
         "added": "Added",
         "remove": "Remove"
       }
