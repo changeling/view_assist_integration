@@ -211,8 +211,10 @@ const STYLES = `
   .mockup .editor .item > .grow ~ * { flex: none; }
   .mockup .pairs { margin: 0.6em 0; }
   .mockup .control.wide-value .line > :nth-child(2) { flex: 2 1 0; }
+  .row.below { grid-template-columns: minmax(0, 1fr) auto; }
+  .row.below .control { grid-column: 1 / -1; grid-row: 2; }
   .mockup .line.heads { margin: 0.6em 0 0; }
-  .mockup .line.heads > span { flex: 1 1 0; min-width: 0; box-sizing: border-box; padding: 0 0.706em; border: thin solid transparent; font-size: 0.85em; color: var(--secondary-text-color); }
+  .mockup .line.heads > span { flex: 1 1 0; min-width: 0; box-sizing: border-box; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 0 0.706em; border: thin solid transparent; font-size: 0.85em; color: var(--secondary-text-color); }
   .mockup .line.heads > button { visibility: hidden; height: 0; padding-top: 0; padding-bottom: 0; border-top: 0; border-bottom: 0; overflow: hidden; }
   .mockup .line.heads + .pairs { margin-top: 0.2em; }
   .mockup .stack { display: grid; gap: 0.6em; padding: 0 0 1em; }
@@ -6936,7 +6938,9 @@ class ViewAssistSettingsPanel extends HTMLElement {
         control.append(heads);
       }
       if (editor.matches(".pairs")) {
-        // The second field is the wider one, and shows all of a long value when pointed at
+        // The fields have a line of their own, as wide as the page, as every variable has on a narrow screen.
+        // The second field is the wider one, and shows all of a long value when pointed at.
+        row.classList.add("below");
         control.classList.add("wide-value");
         control.addEventListener("pointerover", (event) => {
           if (event.target instanceof HTMLInputElement) event.target.title = event.target.value;
