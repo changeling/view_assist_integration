@@ -210,6 +210,7 @@ const STYLES = `
   .mockup .editor > .item:first-child { border-top: 0; }
   .mockup .editor .item > .grow ~ * { flex: none; }
   .mockup .pairs { margin: 0.6em 0; }
+  .mockup .control.wide-value .line > :nth-child(2) { flex: 2 1 0; }
   .mockup .line.heads { margin: 0.6em 0 0; }
   .mockup .line.heads > span { flex: 1 1 0; min-width: 0; box-sizing: border-box; padding: 0 0.706em; border: thin solid transparent; font-size: 0.85em; color: var(--secondary-text-color); }
   .mockup .line.heads > button { visibility: hidden; height: 0; padding-top: 0; padding-bottom: 0; border-top: 0; border-bottom: 0; overflow: hidden; }
@@ -6933,6 +6934,13 @@ class ViewAssistSettingsPanel extends HTMLElement {
         spacer.setAttribute("aria-hidden", "true");
         heads.append(create("span", "", labels.pair_name), create("span", "", labels.pair_value), spacer);
         control.append(heads);
+      }
+      if (editor.matches(".pairs")) {
+        // The second field is the wider one, and shows all of a long value when pointed at
+        control.classList.add("wide-value");
+        control.addEventListener("pointerover", (event) => {
+          if (event.target instanceof HTMLInputElement) event.target.title = event.target.value;
+        });
       }
       control.append(editor);
       updateSource();
