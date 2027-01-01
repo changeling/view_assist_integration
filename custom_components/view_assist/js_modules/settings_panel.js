@@ -210,6 +210,10 @@ const STYLES = `
   .mockup .editor > .item:first-child { border-top: 0; }
   .mockup .editor .item > .grow ~ * { flex: none; }
   .mockup .pairs { margin: 0.6em 0; }
+  .mockup .line.heads { margin: 0.6em 0 0; }
+  .mockup .line.heads > span { flex: 1 1 0; min-width: 0; box-sizing: border-box; padding: 0 0.706em; border: thin solid transparent; font-size: 0.85em; color: var(--secondary-text-color); }
+  .mockup .line.heads > button { visibility: hidden; height: 0; padding-top: 0; padding-bottom: 0; border-top: 0; border-bottom: 0; overflow: hidden; }
+  .mockup .line.heads + .pairs { margin-top: 0.2em; }
   .mockup .stack { display: grid; gap: 0.6em; padding: 0 0 1em; }
   .mockup .stack > button { justify-self: start; }
   .mockup .item.stacked { display: block; }
@@ -6916,13 +6920,21 @@ class ViewAssistSettingsPanel extends HTMLElement {
         const badge = !isOwn ? (entry.is_master ? "default" : "from_master") : entry.is_master ? (inherited ? "changed" : "added") : "set_here";
         source.append(create("span", isOwn ? "badge own" : "badge", text(badge)));
       };
-      control.append(
-        this._createVariableControl(value, getVariableType(value, this._hass.states), name, (changed) => {
-          if (same(changed, (find(getOwn()[group], key) ?? inherited)?.value)) return;
-          setOwn(group, key, { key, name, value: changed });
-          updateSource();
-        }, labels)
-      );
+      const editor = this._createVariableControl(value, getVariableType(value, this._hass.states), name, (changed) => {
+        if (same(changed, (find(getOwn()[group], key) ?? inherited)?.value)) return;
+        setOwn(group, key, { key, name, value: changed });
+        updateSource();
+      }, labels);
+      if (editor.matches(".pairs") && labels.pair_name && labels.pair_value) {
+        // A heading over each of the two fields. The unseen button is as wide as the one that ends a line.
+        const heads = create("div", "line heads");
+        const spacer = createIconButton("mdi:delete-outline", "", () => {});
+        spacer.tabIndex = -1;
+        spacer.setAttribute("aria-hidden", "true");
+        heads.append(create("span", "", labels.pair_name), create("span", "", labels.pair_value), spacer);
+        control.append(heads);
+      }
+      control.append(editor);
       updateSource();
       row.append(title, control, source);
       return row;
